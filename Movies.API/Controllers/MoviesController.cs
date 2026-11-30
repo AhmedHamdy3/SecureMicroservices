@@ -1,9 +1,11 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Movies.API.Model;
 
 [Route("api/[controller]")]
 [ApiController]
+[Authorize("ClientIdPolicy")]
 public class MoviesController : ControllerBase
 {
     private readonly MoviesAPIContext _context;

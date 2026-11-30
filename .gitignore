@@ -63,6 +63,10 @@ project.lock.json
 project.fragment.lock.json
 artifacts/
 
+# Duende IdentityServer development signing keys
+**/tempkey.jwk
+**/keys/is-signing-key-*.json
+
 # ASP.NET Scaffolding
 ScaffoldingReadMe.txt
 

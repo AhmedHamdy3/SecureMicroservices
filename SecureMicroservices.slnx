@@ -1,4 +1,5 @@
 <Solution>
   <Project Path="IdentityServer/IdentityServer.csproj" />
   <Project Path="Movies.API/Movies.API.csproj" />
+  <Project Path="Movies.Client/Movies.Client.csproj" />
 </Solution>

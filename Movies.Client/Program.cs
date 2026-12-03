@@ -1,6 +1,9 @@
+using Duende.IdentityModel.Client;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authentication.OpenIdConnect;
+using Microsoft.Net.Http.Headers;
 using Movies.Client.ApiServices;
+using Movies.Client.HttpHandlers;
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddScoped<IMovieApiService, MovieApiService>();
@@ -20,6 +23,26 @@ builder.Services.AddAuthentication(options =>
     options.Scope.Add("profile");
     options.SaveTokens = true;
     options.GetClaimsFromUserInfoEndpoint = true;
+});
+builder.Services.AddTransient<AutheticationDelegatingHandler>();
+builder.Services.AddHttpClient("MovieAPIClient", client =>
+{
+    client.BaseAddress = new Uri("https://localhost:5001/");
+    client.DefaultRequestHeaders.Clear();
+    client.DefaultRequestHeaders.Add(HeaderNames.Accept, "application/json");
+}).AddHttpMessageHandler<AutheticationDelegatingHandler>();
+builder.Services.AddHttpClient("IDPClient", client =>
+{
+    client.BaseAddress = new Uri("https://localhost:5005/");
+    client.DefaultRequestHeaders.Clear();
+    client.DefaultRequestHeaders.Add(HeaderNames.Accept, "application/json");
+});
+builder.Services.AddSingleton(new ClientCredentialsTokenRequest
+{
+    Address = "https://localhost:5005/connect/token",
+    ClientId = "movieClient",
+    ClientSecret = "secret",
+    Scope = "movieAPI"
 });
 // Add services to the container.
 builder.Services.AddControllersWithViews();

@@ -1,27 +1,22 @@
 ﻿using Duende.IdentityModel.Client;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.IdentityModel.Protocols.OpenIdConnect;
 namespace Movies.Client.HttpHandlers
 {
     public class AutheticationDelegatingHandler : DelegatingHandler
     {
-        private readonly IHttpClientFactory _httpClientFactory;
-        private readonly ClientCredentialsTokenRequest _tokenRequest;
-
-        public AutheticationDelegatingHandler(IHttpClientFactory httpClientFactory, ClientCredentialsTokenRequest tokenRequest)
+        private readonly IHttpContextAccessor _contextAccessor;
+        public AutheticationDelegatingHandler(IHttpContextAccessor contextAccessor)
         {
-            _httpClientFactory = httpClientFactory;
-            _tokenRequest = tokenRequest;
+            _contextAccessor = contextAccessor;
         }
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
-            var httpClient = _httpClientFactory.CreateClient("IDPClient");
-            var tokenResponse = await httpClient.RequestClientCredentialsTokenAsync(_tokenRequest);
-            if (tokenResponse.IsError || string.IsNullOrWhiteSpace(tokenResponse.AccessToken))
+            var accessToken = await _contextAccessor.HttpContext.GetTokenAsync(OpenIdConnectParameterNames.AccessToken);
+            if (!string.IsNullOrWhiteSpace(accessToken))
             {
-                throw new HttpRequestException(
-                    $"Unable to obtain an access token: {tokenResponse.Error}");
+                request.SetBearerToken(accessToken);
             }
-
-            request.SetBearerToken(tokenResponse.AccessToken);
             return await base.SendAsync(request, cancellationToken);
         }
     }

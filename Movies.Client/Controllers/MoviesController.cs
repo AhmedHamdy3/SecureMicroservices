@@ -25,20 +25,13 @@ public class MoviesController : Controller
     // GET: MOVIES/Details/5
     public async Task<IActionResult> Details(int? id)
     {
-        return View();
-        //if (id == null)
-        //{
-        //    return NotFound();
-        //}
+        if (id is null)
+        {
+            return NotFound();
+        }
 
-        //var movie = await _context.Movie
-        //    .FirstOrDefaultAsync(m => m.Id == id);
-        //if (movie == null)
-        //{
-        //    return NotFound();
-        //}
-
-        //return View(movie);
+        var movie = await _movieApiService.GetMovie(id.Value);
+        return movie is null ? NotFound() : View(movie);
     }
 
     // GET: MOVIES/Create
@@ -52,33 +45,27 @@ public class MoviesController : Controller
     // For more details, see http://go.microsoft.com/fwlink/?LinkId=317598.
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Create([Bind("Id,Title,Genre,ReleaseDate,ImageUrl,Owner")] Movie movie)
+    public async Task<IActionResult> Create([Bind("Title,Rating,Genre,ReleaseDate,ImageUrl,Owner")] Movie movie)
     {
-        return View();
-        //if (ModelState.IsValid)
-        //{
-        //    _context.Add(movie);
-        //    await _context.SaveChangesAsync();
-        //    return RedirectToAction(nameof(Index));
-        //}
-        //return View(movie);
+        if (!ModelState.IsValid)
+        {
+            return View(movie);
+        }
+
+        await _movieApiService.CreateMovie(movie);
+        return RedirectToAction(nameof(Index));
     }
 
     // GET: MOVIES/Edit/5
     public async Task<IActionResult> Edit(int? id)
     {
-        return View();
-        //if (id == null)
-        //{
-        //    return NotFound();
-        //}
+        if (id is null)
+        {
+            return NotFound();
+        }
 
-        //var movie = await _context.Movie.FindAsync(id);
-        //if (movie == null)
-        //{
-        //    return NotFound();
-        //}
-        //return View(movie);
+        var movie = await _movieApiService.GetMovie(id.Value);
+        return movie is null ? NotFound() : View(movie);
     }
 
     // POST: MOVIES/Edit/5
@@ -86,76 +73,41 @@ public class MoviesController : Controller
     // For more details, see http://go.microsoft.com/fwlink/?LinkId=317598.
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Edit(int? id, [Bind("Id,Title,Genre,ReleaseDate,ImageUrl,Owner")] Movie movie)
+    public async Task<IActionResult> Edit(int id, [Bind("Id,Title,Rating,Genre,ReleaseDate,ImageUrl,Owner")] Movie movie)
     {
-        return View(); 
-        //if (id != movie.Id)
-        //{
-        //    return NotFound();
-        //}
+        if (id != movie.Id)
+        {
+            return NotFound();
+        }
 
-        //if (ModelState.IsValid)
-        //{
-        //    try
-        //    {
-        //        _context.Update(movie);
-        //        await _context.SaveChangesAsync();
-        //    }
-        //    catch (DbUpdateConcurrencyException)
-        //    {
-        //        if (!MovieExists(movie.Id))
-        //        {
-        //            return NotFound();
-        //        }
-        //        else
-        //        {
-        //            throw;
-        //        }
-        //    }
-        //    return RedirectToAction(nameof(Index));
-        //}
-        //return View(movie);
+        if (!ModelState.IsValid)
+        {
+            return View(movie);
+        }
+
+        await _movieApiService.UpdateMovie(movie);
+        return RedirectToAction(nameof(Index));
     }
 
     // GET: MOVIES/Delete/5
     public async Task<IActionResult> Delete(int? id)
     {
-        return View();
-        //if (id == null)
-        //{
-        //    return NotFound();
-        //}
+        if (id is null)
+        {
+            return NotFound();
+        }
 
-        //var movie = await _context.Movie
-        //    .FirstOrDefaultAsync(m => m.Id == id);
-        //if (movie == null)
-        //{
-        //    return NotFound();
-        //}
-
-        //return View(movie);
+        var movie = await _movieApiService.GetMovie(id.Value);
+        return movie is null ? NotFound() : View(movie);
     }
 
     // POST: MOVIES/Delete/5
     [HttpPost, ActionName("Delete")]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> DeleteConfirmed(int? id)
+    public async Task<IActionResult> DeleteConfirmed(int id)
     {
-        return View();
-        //var movie = await _context.Movie.FindAsync(id);
-        //if (movie != null)
-        //{
-        //    _context.Movie.Remove(movie);
-        //}
-
-        //await _context.SaveChangesAsync();
-        //return RedirectToAction(nameof(Index));
-    }
-
-    private bool MovieExists(int? id)
-    {
-        return true;    
-        //return _context.Movie.Any(e => e.Id == id);
+        await _movieApiService.DeleteMovie(id);
+        return RedirectToAction(nameof(Index));
     }
     public async Task Logout()
     {

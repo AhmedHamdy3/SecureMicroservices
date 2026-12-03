@@ -1,6 +1,4 @@
 ﻿using Duende.IdentityModel.Client;
-using Microsoft.IdentityModel.Tokens;
-
 namespace Movies.Client.HttpHandlers
 {
     public class AutheticationDelegatingHandler : DelegatingHandler
@@ -17,10 +15,12 @@ namespace Movies.Client.HttpHandlers
         {
             var httpClient = _httpClientFactory.CreateClient("IDPClient");
             var tokenResponse = await httpClient.RequestClientCredentialsTokenAsync(_tokenRequest);
-            if (tokenResponse.IsError)
+            if (tokenResponse.IsError || string.IsNullOrWhiteSpace(tokenResponse.AccessToken))
             {
-                throw new HttpRequestException("something went wrong while requesting the access token");
+                throw new HttpRequestException(
+                    $"Unable to obtain an access token: {tokenResponse.Error}");
             }
+
             request.SetBearerToken(tokenResponse.AccessToken);
             return await base.SendAsync(request, cancellationToken);
         }

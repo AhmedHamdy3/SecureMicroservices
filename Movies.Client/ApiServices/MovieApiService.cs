@@ -13,34 +13,57 @@ namespace Movies.Client.ApiServices
         }
         public async Task<Movie> CreateMovie(Movie movie)
         {
-            throw new NotImplementedException();
+            var httpClient = _httpClientFactory.CreateClient("MovieAPIClient");
+            using var response = await httpClient.PostAsJsonAsync("api/movies", movie);
+            response.EnsureSuccessStatusCode();
 
+            return await response.Content.ReadFromJsonAsync<Movie>()
+                ?? throw new InvalidOperationException("The Movies API returned an empty response after creating the movie.");
         }
 
-        public Task DeleteMovie(int id)
+        public async Task DeleteMovie(int id)
         {
-            throw new NotImplementedException();
+            var httpClient = _httpClientFactory.CreateClient("MovieAPIClient");
+            using var response = await httpClient.DeleteAsync($"api/movies/{id}");
+            response.EnsureSuccessStatusCode();
         }
 
-        public Task<Movie> GetMovie(int id)
+        public async Task<Movie?> GetMovie(int id)
         {
-            throw new NotImplementedException();
+            var httpClient = _httpClientFactory.CreateClient("MovieAPIClient");
+            using var response = await httpClient.GetAsync(
+                $"api/movies/{id}",
+                HttpCompletionOption.ResponseHeadersRead);
+
+            if (response.StatusCode == System.Net.HttpStatusCode.NotFound)
+            {
+                return null;
+            }
+
+            response.EnsureSuccessStatusCode();
+            return await response.Content.ReadFromJsonAsync<Movie>();
         }
 
         public async Task<IEnumerable<Movie>> GetMovies()
         {
 
             var httpClient = _httpClientFactory.CreateClient("MovieAPIClient");
-            var request = new HttpRequestMessage(HttpMethod.Get, "/api/movies");
-            var response = await httpClient.SendAsync(request, HttpCompletionOption.ResponseHeadersRead).ConfigureAwait(false);
+            using var request = new HttpRequestMessage(HttpMethod.Get, "api/movies");
+            using var response = await httpClient.SendAsync(
+                request,
+                HttpCompletionOption.ResponseHeadersRead);
             response.EnsureSuccessStatusCode();
             var movieList = await response.Content.ReadFromJsonAsync<List<Movie>>();
-            return movieList;
+            return movieList ?? [];
         }
 
-        public Task<Movie> UpdateMovie(Movie movie)
+        public async Task<Movie> UpdateMovie(Movie movie)
         {
-            throw new NotImplementedException();
+            var httpClient = _httpClientFactory.CreateClient("MovieAPIClient");
+            using var response = await httpClient.PutAsJsonAsync($"api/movies/{movie.Id}", movie);
+            response.EnsureSuccessStatusCode();
+
+            return movie;
         }
     }
 }

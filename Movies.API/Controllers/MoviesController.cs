@@ -5,7 +5,7 @@ using Movies.API.Model;
 
 [Route("api/[controller]")]
 [ApiController]
-[Authorize("ClientIdPolicy")]
+[Authorize]
 public class MoviesController : ControllerBase
 {
     private readonly MoviesAPIContext _context;
@@ -16,6 +16,7 @@ public class MoviesController : ControllerBase
 
     // GET: api/Movie
     [HttpGet]
+    [Authorize(Policy = "MoviesReadPolicy")]
     public async Task<ActionResult<IEnumerable<Movie>>> GetMovie()
     {
         return await _context.Movie.ToListAsync();
@@ -23,6 +24,7 @@ public class MoviesController : ControllerBase
 
     // GET: api/Movie/5
     [HttpGet("{id}")]
+    [Authorize(Policy = "MoviesReadPolicy")]
     public async Task<ActionResult<Movie>> GetMovie(int id)
     {
         var movie = await _context.Movie.FindAsync(id);
@@ -38,6 +40,7 @@ public class MoviesController : ControllerBase
     // PUT: api/Movie/5
     // To protect from overposting attacks, see https://go.microsoft.com/fwlink/?linkid=2123754
     [HttpPut("{id}")]
+    [Authorize(Policy = "MoviesWritePolicy")]
     public async Task<IActionResult> PutMovie(int? id, Movie movie)
     {
         if (id != movie.Id)
@@ -69,6 +72,7 @@ public class MoviesController : ControllerBase
     // POST: api/Movie
     // To protect from overposting attacks, see https://go.microsoft.com/fwlink/?linkid=2123754
     [HttpPost]
+    [Authorize(Policy = "MoviesWritePolicy")]
     public async Task<ActionResult<Movie>> PostMovie(Movie movie)
     {
         _context.Movie.Add(movie);
@@ -79,6 +83,7 @@ public class MoviesController : ControllerBase
 
     // DELETE: api/Movie/5
     [HttpDelete("{id}")]
+    [Authorize(Policy = "MoviesWritePolicy")]
     public async Task<IActionResult> DeleteMovie(int? id)
     {
         var movie = await _context.Movie.FindAsync(id);

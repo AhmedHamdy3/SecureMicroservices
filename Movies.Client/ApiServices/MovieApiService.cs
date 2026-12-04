@@ -18,7 +18,7 @@ namespace Movies.Client.ApiServices
         public async Task<Movie> CreateMovie(Movie movie)
         {
             var httpClient = _httpClientFactory.CreateClient("MovieAPIClient");
-            using var response = await httpClient.PostAsJsonAsync("api/movies", movie);
+            using var response = await httpClient.PostAsJsonAsync("movies", movie);
             response.EnsureSuccessStatusCode();
 
             return await response.Content.ReadFromJsonAsync<Movie>()
@@ -28,7 +28,7 @@ namespace Movies.Client.ApiServices
         public async Task DeleteMovie(int id)
         {
             var httpClient = _httpClientFactory.CreateClient("MovieAPIClient");
-            using var response = await httpClient.DeleteAsync($"api/movies/{id}");
+            using var response = await httpClient.DeleteAsync($"movies/{id}");
             response.EnsureSuccessStatusCode();
         }
 
@@ -36,7 +36,7 @@ namespace Movies.Client.ApiServices
         {
             var httpClient = _httpClientFactory.CreateClient("MovieAPIClient");
             using var response = await httpClient.GetAsync(
-                $"api/movies/{id}",
+                $"movies/{id}",
                 HttpCompletionOption.ResponseHeadersRead);
 
             if (response.StatusCode == System.Net.HttpStatusCode.NotFound)
@@ -52,7 +52,7 @@ namespace Movies.Client.ApiServices
         {
 
             var httpClient = _httpClientFactory.CreateClient("MovieAPIClient");
-            using var request = new HttpRequestMessage(HttpMethod.Get, "api/movies");
+            using var request = new HttpRequestMessage(HttpMethod.Get, "movies");
             using var response = await httpClient.SendAsync(
                 request,
                 HttpCompletionOption.ResponseHeadersRead);
@@ -64,7 +64,7 @@ namespace Movies.Client.ApiServices
         public async Task<Movie> UpdateMovie(Movie movie)
         {
             var httpClient = _httpClientFactory.CreateClient("MovieAPIClient");
-            using var response = await httpClient.PutAsJsonAsync($"api/movies/{movie.Id}", movie);
+            using var response = await httpClient.PutAsJsonAsync($"movies/{movie.Id}", movie);
             response.EnsureSuccessStatusCode();
 
             return movie;

@@ -1,4 +1,5 @@
 <Solution>
+  <Project Path="ApiGateway/ApiGateway.csproj" Id="deb62df8-2197-4a1d-8162-b4400639323f" />
   <Project Path="IdentityServer/IdentityServer.csproj" />
   <Project Path="Movies.API/Movies.API.csproj" />
   <Project Path="Movies.Client/Movies.Client.csproj" />

@@ -1,8 +1,6 @@
 ﻿using Duende.IdentityModel;
 using Duende.IdentityServer;
 using Duende.IdentityServer.Models;
-using Duende.IdentityServer.Test;
-using System.Security.Claims;
 
 namespace IdentityServer
 {
@@ -44,9 +42,13 @@ namespace IdentityServer
         {
             new ApiScope("movieAPI", "Movie API")
         };
-        public static IEnumerable<ApiResource> ApiResources=> new ApiResource[]
+        public static IEnumerable<ApiResource> ApiResources => new ApiResource[]
         {
-
+            new ApiResource("movies-api", "Movies API")
+            {
+                Scopes = { "movieAPI" },
+                UserClaims = { "role" }
+            }
         };
         public static IEnumerable<IdentityResource> IdentityResources => new IdentityResource[]
         {
@@ -59,20 +61,6 @@ namespace IdentityServer
                     "Your role(s)",
                     new List<string>(){"role"}
                 )
-        };
-        public static List<TestUser> TestUsers => new List<TestUser>
-        {
-            new TestUser
-            {
-                SubjectId = "5BE86359-073C-434B-AD2D-A3932222DABE",
-                Username = "Ahmed",
-                Password = "P@$$w0rd",
-                Claims = new List<Claim>
-                {
-                    new Claim(JwtClaimTypes.GivenName, "Ahmed"),
-                    new Claim(JwtClaimTypes.FamilyName, "Hamdy")
-                }
-            }
         };
     }
 }

@@ -3,9 +3,10 @@ using Duende.IdentityModel;
 using Duende.IdentityServer;
 using Duende.IdentityServer.Events;
 using Duende.IdentityServer.Services;
-using Duende.IdentityServer.Test;
+using IdentityServer.Data;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 
@@ -15,7 +16,8 @@ namespace IdentityServer.Pages.ExternalLogin;
 [SecurityHeaders]
 public class Callback : PageModel
 {
-    private readonly TestUserStore _users;
+    private readonly UserManager<ApplicationUser> _userManager;
+    private readonly SignInManager<ApplicationUser> _signInManager;
     private readonly IIdentityServerInteractionService _interaction;
     private readonly ILogger<Callback> _logger;
     private readonly IEventService _events;
@@ -24,14 +26,14 @@ public class Callback : PageModel
         IIdentityServerInteractionService interaction,
         IEventService events,
         ILogger<Callback> logger,
-        TestUserStore? users = null)
+        UserManager<ApplicationUser> userManager,
+        SignInManager<ApplicationUser> signInManager)
     {
-        // this is where you would plug in your own custom identity management library (e.g. ASP.NET Identity)
-        _users = users ?? throw new InvalidOperationException("Please call 'AddTestUsers(TestUsers.Users)' on the IIdentityServerBuilder in Startup or remove the TestUserStore from the AccountController.");
-
         _interaction = interaction;
         _logger = logger;
         _events = events;
+        _userManager = userManager;
+        _signInManager = signInManager;
     }
 
     public async Task<IActionResult> OnGetAsync(CancellationToken ct)
@@ -63,18 +65,14 @@ public class Callback : PageModel
         var provider = result.Properties.Items["scheme"] ?? throw new InvalidOperationException("Null scheme in authentication properties");
         var providerUserId = userIdClaim.Value;
 
-        // find external user
-        var user = _users.FindByExternalProvider(provider, providerUserId);
+        var user = await _userManager.FindByLoginAsync(provider, providerUserId);
         if (user == null)
         {
-            // this might be where you might initiate a custom workflow for user registration
-            // in this sample we don't show how that would be done, as our sample implementation
-            // simply auto-provisions new external user
-            //
-            // remove the user id claim so we don't include it as an extra claim if/when we provision the user
-            var claims = externalUser.Claims.ToList();
-            claims.Remove(userIdClaim);
-            user = _users.AutoProvisionUser(provider, providerUserId, claims.ToList());
+            user = await AutoProvisionUserAsync(
+                provider,
+                providerUserId,
+                externalUser,
+                userIdClaim);
         }
 
         // this allows us to collect any additional claims or properties
@@ -84,15 +82,10 @@ public class Callback : PageModel
         var localSignInProps = new AuthenticationProperties();
         CaptureExternalLoginContext(result, additionalLocalClaims, localSignInProps);
 
-        // issue authentication cookie for user
-        var isuser = new IdentityServerUser(user.SubjectId)
-        {
-            DisplayName = user.Username,
-            IdentityProvider = provider,
-            AdditionalClaims = additionalLocalClaims
-        };
-
-        await HttpContext.SignInAsync(isuser, localSignInProps);
+        await _signInManager.SignInWithClaimsAsync(
+            user,
+            localSignInProps,
+            additionalLocalClaims);
 
         // delete temporary cookie used during external authentication
         await HttpContext.SignOutAsync(IdentityServerConstants.ExternalCookieAuthenticationScheme);
@@ -102,7 +95,15 @@ public class Callback : PageModel
 
         // check if external login is in the context of an OIDC request
         var context = await _interaction.GetAuthorizationContextAsync(returnUrl, ct);
-        await _events.RaiseAsync(new UserLoginSuccessEvent(provider, providerUserId, user.SubjectId, user.Username, true, context?.Client.ClientId), ct);
+        await _events.RaiseAsync(
+            new UserLoginSuccessEvent(
+                provider,
+                providerUserId,
+                user.Id,
+                user.UserName ?? user.Id,
+                true,
+                context?.Client.ClientId),
+            ct);
         Telemetry.Metrics.UserLogin(context?.Client.ClientId, provider!);
 
         if (context != null)
@@ -116,6 +117,64 @@ public class Callback : PageModel
         }
 
         return Redirect(returnUrl);
+    }
+
+    private async Task<ApplicationUser> AutoProvisionUserAsync(
+        string provider,
+        string providerUserId,
+        ClaimsPrincipal externalUser,
+        Claim userIdClaim)
+    {
+        var email = externalUser.FindFirstValue(JwtClaimTypes.Email)
+            ?? externalUser.FindFirstValue(ClaimTypes.Email);
+        var username = !string.IsNullOrWhiteSpace(email)
+            ? email
+            : $"external-{Guid.NewGuid():N}";
+
+        var user = new ApplicationUser
+        {
+            UserName = username,
+            Email = email,
+            EmailConfirmed = !string.IsNullOrWhiteSpace(email)
+        };
+
+        var createResult = await _userManager.CreateAsync(user);
+        ThrowIfFailed(createResult, "creating the external user");
+
+        var loginResult = await _userManager.AddLoginAsync(
+            user,
+            new UserLoginInfo(provider, providerUserId, provider));
+        ThrowIfFailed(loginResult, "linking the external login");
+
+        var roleResult = await _userManager.AddToRoleAsync(user, "user");
+        ThrowIfFailed(roleResult, "assigning the external user role");
+
+        var claims = externalUser.Claims
+            .Where(claim => claim != userIdClaim)
+            .Where(claim => claim.Type != ClaimTypes.NameIdentifier)
+            .Where(claim => claim.Type != JwtClaimTypes.Subject)
+            .Where(claim => claim.Type != JwtClaimTypes.SessionId)
+            .DistinctBy(claim => new { claim.Type, claim.Value })
+            .ToArray();
+
+        if (claims.Length > 0)
+        {
+            var claimResult = await _userManager.AddClaimsAsync(user, claims);
+            ThrowIfFailed(claimResult, "persisting the external user claims");
+        }
+
+        return user;
+    }
+
+    private static void ThrowIfFailed(IdentityResult result, string operation)
+    {
+        if (result.Succeeded)
+        {
+            return;
+        }
+
+        var errors = string.Join(", ", result.Errors.Select(error => error.Description));
+        throw new InvalidOperationException($"An error occurred while {operation}: {errors}");
     }
 
     // if the external login is OIDC-based, there are certain things we need to preserve to make logout work

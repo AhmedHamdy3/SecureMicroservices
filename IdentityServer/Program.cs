@@ -1,21 +1,68 @@
-using Duende.IdentityServer.Test;
 using IdentityServer;
+using IdentityServer.Data;
+using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// Add services to the container.
-
 builder.Services.AddControllers();
 builder.Services.AddRazorPages();
-// Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
 builder.Services.AddOpenApi();
+
+var connectionString = builder.Configuration.GetConnectionString("IdentityServerDatabase")
+    ?? throw new InvalidOperationException(
+        "Connection string 'IdentityServerDatabase' was not found.");
+var migrationsAssembly = typeof(Program).Assembly.GetName().Name;
+
+builder.Services.AddDbContext<ApplicationDbContext>(options =>
+    options.UseSqlServer(connectionString, sql =>
+    {
+        sql.MigrationsAssembly(migrationsAssembly);
+        sql.MigrationsHistoryTable("__EFMigrationsHistory_Identity");
+    }));
+
+builder.Services
+    .AddIdentity<ApplicationUser, IdentityRole>()
+    .AddEntityFrameworkStores<ApplicationDbContext>()
+    .AddDefaultTokenProviders();
+
+builder.Services.ConfigureApplicationCookie(options =>
+{
+    options.LoginPath = "/Account/Login";
+    options.LogoutPath = "/Account/Logout";
+    options.AccessDeniedPath = "/Account/AccessDenied";
+});
+
+builder.Services
+    .AddDataProtection()
+    .SetApplicationName("SecureMicroservices.IdentityServer")
+    .PersistKeysToDbContext<ApplicationDbContext>();
+
 builder.Services.AddIdentityServer()
-    .AddInMemoryClients(Config.Clients)
-    .AddInMemoryIdentityResources(Config.IdentityResources)
-    .AddInMemoryApiResources(Config.ApiResources)
-    .AddInMemoryApiScopes(Config.ApiScopes)
-    .AddTestUsers(TestUsers.Users)
-    .AddDeveloperSigningCredential();
+    .AddAspNetIdentity<ApplicationUser>()
+    .AddServerSideSessions()
+    .AddConfigurationStore(options =>
+    {
+        options.ConfigureDbContext = db =>
+            db.UseSqlServer(connectionString, sql =>
+            {
+                sql.MigrationsAssembly(migrationsAssembly);
+                sql.MigrationsHistoryTable("__EFMigrationsHistory_Configuration");
+            });
+    })
+    .AddConfigurationStoreCache()
+    .AddOperationalStore(options =>
+    {
+        options.ConfigureDbContext = db =>
+            db.UseSqlServer(connectionString, sql =>
+            {
+                sql.MigrationsAssembly(migrationsAssembly);
+                sql.MigrationsHistoryTable("__EFMigrationsHistory_Operational");
+            });
+        options.EnableTokenCleanup = true;
+        options.TokenCleanupInterval = 3600;
+    });
 
 var app = builder.Build();
 
@@ -35,5 +82,7 @@ app.UseAuthorization();
 
 app.MapControllers();
 app.MapRazorPages();
+
+await DatabaseSeeder.InitializeAsync(app.Services);
 
 app.Run();

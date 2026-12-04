@@ -109,6 +109,14 @@ public class MoviesController : Controller
         await _movieApiService.DeleteMovie(id);
         return RedirectToAction(nameof(Index));
     }
+
+    [Authorize(Roles = "admin")]
+    public async Task<IActionResult> OnlyAdmin()
+    {
+        var userInfo = await _movieApiService.GetUserInfo();
+        return View(userInfo);
+    }
+
     public async Task Logout()
     {
         await HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);

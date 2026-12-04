@@ -1,4 +1,6 @@
 ﻿using Duende.IdentityModel.Client;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.IdentityModel.Protocols.OpenIdConnect;
 using Movies.Client.Models;
 using System.Net.Http.Json;
 
@@ -7,9 +9,11 @@ namespace Movies.Client.ApiServices
     public class MovieApiService : IMovieApiService
     {
         private readonly IHttpClientFactory _httpClientFactory;
-        public MovieApiService(IHttpClientFactory httpClientFactory)
+        private readonly IHttpContextAccessor _httpContextAccessor;
+        public MovieApiService(IHttpClientFactory httpClientFactory, IHttpContextAccessor httpContextAccessor)
         {
             _httpClientFactory = httpClientFactory ?? throw new ArgumentNullException(nameof(httpClientFactory));
+            _httpContextAccessor = httpContextAccessor;
         }
         public async Task<Movie> CreateMovie(Movie movie)
         {
@@ -64,6 +68,50 @@ namespace Movies.Client.ApiServices
             response.EnsureSuccessStatusCode();
 
             return movie;
+        }
+
+        public async Task<UserInfoViewModel> GetUserInfo()
+        {
+            var httpContext = _httpContextAccessor.HttpContext
+                ?? throw new InvalidOperationException("No active HTTP context is available.");
+
+            var idpClient = _httpClientFactory.CreateClient("IDPClient");
+            var metaDataResponse = await idpClient.GetDiscoveryDocumentAsync();
+            if (metaDataResponse.IsError)
+            {
+                throw new HttpRequestException(
+                    $"Unable to load the identity provider metadata: {metaDataResponse.Error}");
+            }
+
+            var accessToken = await httpContext.GetTokenAsync(
+                OpenIdConnectParameterNames.AccessToken);
+
+            if (string.IsNullOrWhiteSpace(accessToken))
+            {
+                throw new InvalidOperationException(
+                    "No access token was found in the authenticated session.");
+            }
+
+            var userInfoResponse = await idpClient.GetUserInfoAsync(
+                new UserInfoRequest
+                {
+                    Address = metaDataResponse.UserInfoEndpoint,
+                    Token = accessToken
+                });
+
+            if (userInfoResponse.IsError)
+            {
+                throw new HttpRequestException(
+                    $"Unable to retrieve user information: {userInfoResponse.Error}");
+            }
+
+            var userInfoDictionary = userInfoResponse.Claims
+                .GroupBy(claim => claim.Type)
+                .ToDictionary(
+                    group => group.Key,
+                    group => string.Join(", ", group.Select(claim => claim.Value)));
+
+            return new UserInfoViewModel(userInfoDictionary);
         }
     }
 }
